@@ -18,8 +18,10 @@ package app.lawnchair
 
 import android.animation.AnimatorSet
 import android.app.ActivityOptions
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Bundle
@@ -184,11 +186,31 @@ class LawnchairLauncher : QuickstepLauncher() {
     private lateinit var colorScheme: ColorScheme
     private var hasBackGesture = false
 
+    private var leftHome = false
+    private var screenWasOff = false
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                screenWasOff = true
+            } else {
+                if (isTransitionOn(context, KEY_UNLOCK)) animateHome(dragLayer, 0.85f)
+                screenWasOff = false
+                leftHome = false
+            }
+        }
+    }
+
     val gestureController by unsafeLazy { GestureController(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
+
+        // Only system broadcasts, so a plain registerReceiver is enough.
+        registerReceiver(
+            unlockReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) },
+        )
 
         prefs.launcherTheme.subscribeChanges(this, ::updateTheme)
         prefs.feedProvider.subscribeChanges(this, defaultOverlay::reconnect)
@@ -510,6 +532,11 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onResume() {
         super.onResume()
         restartIfPending()
+        // With recents enabled the system already animates the return home.
+        if (leftHome && !screenWasOff && !LawnchairApp.isRecentsEnabled && isTransitionOn(this, KEY_CLOSE)) {
+            animateHome(dragLayer, 0.92f)
+        }
+        leftHome = false
         refreshPredictionContainersFromModel()
         // Wallpaper access may have been granted in settings since.
         homeBackdrop?.onResume()
@@ -562,8 +589,14 @@ class LawnchairLauncher : QuickstepLauncher() {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) recheckGlassBlur()
     }
 
+    override fun onStop() {
+        super.onStop()
+        leftHome = true
+    }
+
     override fun onDestroy() {
         super.onDestroy()
+        unregisterReceiver(unlockReceiver)
         LiveWallpaperCapture.removeListener(liveCaptureListener)
         // Only actually closes if required, safe to call if not enabled
         SmartspacerClient.close()
