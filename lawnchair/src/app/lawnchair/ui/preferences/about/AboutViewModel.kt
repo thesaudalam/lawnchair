@@ -95,11 +95,17 @@ class AboutViewModel(
     companion object {
         private val team = listOf(
             TeamMember(
-                name = "Amogh Lele",
-                role = Role.Development,
-                photoUrl = "https://avatars.githubusercontent.com/u/31761843",
-                socialUrl = "https://github.com/sphericalkat",
-            ),
+    name = "SA UD",
+    role = Role.Development,
+    photoUrl = "https://github.com/thesaudalam.png",
+    socialUrl = "https://github.com/thesaudalam",
+                
+            ),TeamMember(
+    name = "Amogh Lele",
+    role = Role.Development,
+    photoUrl = "https://avatars.githubusercontent.com/u/31761843",
+    socialUrl = "https://github.com/sphericalkat",
+),
             TeamMember(
                 name = "Antonio J. Roa Valverde",
                 role = Role.Development,
