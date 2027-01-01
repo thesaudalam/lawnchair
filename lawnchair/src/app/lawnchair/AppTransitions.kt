@@ -44,12 +44,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -59,7 +61,6 @@ import app.lawnchair.ui.preferences.components.controls.PreferenceCategory
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.R
 import kotlin.math.sin
-import androidx.compose.ui.graphics.Color as ComposeColor
 
 private const val PREFS_NAME = "app_transitions"
 private const val KEY_STYLE = "open_style"
@@ -242,7 +243,7 @@ private fun Choice(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun ColumnScope.TransitionPreview(tab: Int, style: String, color: String?) {
     val context = LocalContext.current
     val progress = remember { Animatable(1f) }
-    var replay by remember { mutableStateOf(0) }
+    var replay by remember { mutableIntStateOf(0) }
     val prefix = listOf("open", "close", "unlock")[tab]
 
     LaunchedEffect(tab, style, color, replay) {
@@ -312,7 +313,7 @@ fun AppTransitionsCategory() {
     )
 
     if (showDialog) {
-        var tab by remember { mutableStateOf(0) }
+        var tab by remember { mutableIntStateOf(0) }
         var color by remember {
             mutableStateOf(transitionPrefs(context).getString("color", "Black"))
         }
@@ -352,6 +353,7 @@ fun AppTransitionsCategory() {
                                     TransitionSlider("Icon handoff", "handoff", 40, 10..100, "%")
                                 }
                             }
+
                             else -> {
                                 val key = if (tab == 1) KEY_CLOSE else KEY_UNLOCK
                                 TransitionSwitch("Animation", key)
