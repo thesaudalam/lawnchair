@@ -1,9 +1,15 @@
 package app.lawnchair.ui.preferences.destinations
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -13,7 +19,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lawnchair.data.iconoverride.IconOverrideRepository
+import app.lawnchair.icons.iconpack.IconPackProvider
 import app.lawnchair.icons.picker.IconPickerItem
+import app.lawnchair.icons.picker.IconType
 import app.lawnchair.ui.preferences.LocalNavController
 import app.lawnchair.ui.preferences.LocalPreferenceInteractor
 import app.lawnchair.ui.preferences.components.AppItem
@@ -31,6 +39,7 @@ import com.google.android.msdl.data.model.MSDLToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 private const val TAG = "SelectIconPreference"
 
@@ -67,6 +76,25 @@ fun SelectIconPreference(componentKey: ComponentKey) {
     val overrideItem by repo.observeTarget(componentKey).collectAsStateWithLifecycle(initialValue = null)
     val hasOverride = overrideItem != null
 
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val path = withContext(Dispatchers.IO) { saveCustomIcon(context, uri) }
+                ?: return@launch
+            repo.setOverride(
+                componentKey,
+                IconPickerItem(IconPackProvider.CUSTOM_IMAGE, path, label, IconType.Normal),
+            )
+            withContext(Dispatchers.IO) {
+                model.onAppIconChanged(componentKey.componentName.packageName, componentKey.user)
+            }
+            (context as Activity).let {
+                it.setResult(Activity.RESULT_OK)
+                it.finish()
+            }
+        }
+    }
+
     PreferenceLayoutLazyColumn(label = label) {
         if (hasOverride) {
             preferenceGroupItems(1, isFirstChild = true) {
@@ -90,9 +118,15 @@ fun SelectIconPreference(componentKey: ComponentKey) {
                 )
             }
         }
+        preferenceGroupItems(1, isFirstChild = !hasOverride) {
+            ClickablePreference(
+                label = "Choose Image",
+                onClick = { imagePicker.launch("image/*") },
+            )
+        }
         preferenceGroupItems(
             items = iconPacks,
-            isFirstChild = !hasOverride,
+            isFirstChild = false,
             heading = { stringResource(id = R.string.pick_icon_from_label) },
         ) { _, iconPack ->
             AppItem(
@@ -109,6 +143,38 @@ fun SelectIconPreference(componentKey: ComponentKey) {
             )
         }
     }
+}
+
+/** Center-crops the picked picture to a square and stores it in app storage. */
+private fun saveCustomIcon(context: Context, uri: Uri): String? = try {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, bounds)
+    }
+    val options = BitmapFactory.Options().apply {
+        inSampleSize = (minOf(bounds.outWidth, bounds.outHeight) / 256).coerceAtLeast(1)
+    }
+    context.contentResolver.openInputStream(uri)?.use {
+        BitmapFactory.decodeStream(it, null, options)
+    }?.let { source ->
+        val side = minOf(source.width, source.height)
+        val square = Bitmap.createBitmap(
+            source,
+            (source.width - side) / 2,
+            (source.height - side) / 2,
+            side,
+            side,
+        )
+        val file = File(context.filesDir, "custom_icon_${System.currentTimeMillis()}.png")
+        file.outputStream().use {
+            Bitmap.createScaledBitmap(square, 256, 256, true)
+                .compress(Bitmap.CompressFormat.PNG, 100, it)
+        }
+        file.absolutePath
+    }
+} catch (t: Exception) {
+    Log.w(TAG, "Could not save custom icon", t)
+    null
 }
 
 /**
