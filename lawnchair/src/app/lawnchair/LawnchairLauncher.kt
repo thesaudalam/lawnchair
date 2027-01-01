@@ -489,7 +489,7 @@ class LawnchairLauncher : QuickstepLauncher() {
             }
         }
         val options = Utilities.allowBGLaunch(
-            ActivityOptions.makeScaleUpAnimation(
+            makeAppTransition(
                 v,
                 left,
                 top,
