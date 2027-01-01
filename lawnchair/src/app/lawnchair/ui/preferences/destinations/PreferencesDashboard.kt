@@ -53,6 +53,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
+import app.lawnchair.AppTransitionsCategory
 import app.lawnchair.LawnchairApp
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.preferences.getAdapter
@@ -207,6 +208,8 @@ fun PreferencesDashboard(
                 onNavigate = { onNavigate(Gestures) },
                 isSelected = currentRoute is Gestures,
             )
+
+            AppTransitionsCategory()
 
             ExpandAndShrink(
                 visible = LawnchairApp.isRecentsEnabled || BuildConfig.DEBUG,
