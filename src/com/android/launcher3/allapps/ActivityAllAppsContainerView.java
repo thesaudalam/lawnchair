@@ -331,6 +331,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             // focused by default. It's added to end of the children list, so it needs to be
             // explicitly marked as focused by default.
             mSearchContainer.setFocusedByDefault(true);
+            ((RelativeLayout.LayoutParams) mSearchContainer.getLayoutParams())
+                    .addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         }
         mSearchUiManager = (SearchUiManager) mSearchContainer;
     }
@@ -753,7 +755,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         } else {
             mainRecyclerView = findViewById(R.id.apps_list_view);
             workRecyclerView = null;
-            mAH.get(AdapterHolder.MAIN).setup(mainRecyclerView, mPersonalMatcher);
+            mAH.get(AdapterHolder.MAIN)
+                    .setup(
+                            mainRecyclerView,
+                            mPersonalMatcher.or(mWorkManager.getItemInfoMatcher()));
             mAH.get(AdapterHolder.WORK).mRecyclerView = null;
         }
         setUpCustomRecyclerViewPool(
@@ -846,8 +851,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             alignParentTop(rvContainer, showTabs);
             alignParentTop(getSearchRecyclerView(), /* tabs= */ false);
         } else {
-            layoutBelowSearchContainer(rvContainer, showTabs);
-            layoutBelowSearchContainer(getSearchRecyclerView(), /* tabs= */ false);
+            layoutAboveSearchContainer(rvContainer, showTabs);
+            layoutAboveSearchContainer(getSearchRecyclerView(), /* tabs= */ false);
         }
 
         updateSearchResultsVisibility();
@@ -885,7 +890,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         } else if (isSearchBarFloating()) {
             alignParentTop(mHeader, false /* includeTabsMargin */);
         } else {
-            layoutBelowSearchContainer(mHeader, false /* includeTabsMargin */);
+            layoutWithoutSearchContainer(mHeader, false /* includeTabsMargin */);
         }
     }
 
@@ -1080,21 +1085,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         return PreferenceCacheExtensionsKt.firstCached(pref2.getHideAppDrawerSearchBar());
     }
 
-    private void layoutBelowSearchContainer(View v, boolean includeTabsMargin) {
+    private void layoutAboveSearchContainer(View v, boolean includeTabsMargin) {
         if (!(v.getLayoutParams() instanceof RelativeLayout.LayoutParams)) {
             return;
         }
 
-        RelativeLayout.LayoutParams layoutParams = (LayoutParams) v.getLayoutParams();
-        layoutParams.addRule(RelativeLayout.ALIGN_TOP, R.id.search_container_all_apps);
-
-        int topMargin = getContext().getResources().getDimensionPixelSize(
-                R.dimen.all_apps_header_top_margin);
-        if (includeTabsMargin) {
-            topMargin += getContext().getResources().getDimensionPixelSize(
-                    R.dimen.all_apps_header_pill_height);
-        }
-        layoutParams.topMargin = topMargin;
+        layoutWithoutSearchContainer(v, includeTabsMargin);
+        ((RelativeLayout.LayoutParams) v.getLayoutParams())
+                .addRule(RelativeLayout.ABOVE, R.id.search_container_all_apps);
     }
 
     private void alignParentTop(View v, boolean includeTabsMargin) {
@@ -1118,6 +1116,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         RelativeLayout.LayoutParams layoutParams = (LayoutParams) v.getLayoutParams();
         layoutParams.removeRule(RelativeLayout.ABOVE);
+        layoutParams.removeRule(RelativeLayout.BELOW);
         layoutParams.removeRule(RelativeLayout.ALIGN_TOP);
         layoutParams.removeRule(RelativeLayout.ALIGN_PARENT_TOP);
     }
@@ -1499,7 +1498,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * Returns true if the container has work apps.
      */
     public boolean shouldShowTabs() {
-        return mHasWorkApps;
+        // Personal and work apps share one list.
+        return false;
     }
 
     // Used by tests only
