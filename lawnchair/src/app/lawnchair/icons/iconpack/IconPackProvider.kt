@@ -2,6 +2,8 @@ package app.lawnchair.icons.iconpack
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
@@ -47,6 +49,10 @@ class IconPackProvider @Inject constructor(
     }
 
     fun getDrawable(iconEntry: IconEntry, iconDpi: Int, user: UserHandle): Drawable? {
+        if (iconEntry.packPackageName == CUSTOM_IMAGE) {
+            val bitmap = BitmapFactory.decodeFile(iconEntry.name) ?: return null
+            return BitmapDrawable(context.resources, bitmap)
+        }
         val iconPack = getIconPackOrSystem(iconEntry.packPackageName) ?: return null
         iconPack.loadBlocking()
         val drawable = iconPack.getIcon(iconEntry, iconDpi) ?: return null
@@ -70,6 +76,8 @@ class IconPackProvider @Inject constructor(
     }
 
     companion object {
+        const val CUSTOM_IMAGE = "custom_image"
+
         @JvmField
         val INSTANCE = DaggerSingletonObject(LauncherAppComponent::getIconPackProvider)
     }
