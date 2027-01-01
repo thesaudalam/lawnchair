@@ -122,7 +122,7 @@ public class WidgetsFullSheet extends BaseWidgetSheet
     private final UserManagerState mUserManagerState = new UserManagerState();
     private final UserHandle mCurrentUser = Process.myUserHandle();
     private final Predicate<WidgetsListBaseEntry> mPrimaryWidgetsFilter =
-            entry -> mCurrentUser.equals(entry.mPkgItem.user);
+            entry -> mCurrentUser.equals(entry.mPkgItem.user) || isActiveWorkEntry(entry);
     private final Predicate<WidgetsListBaseEntry> mWorkWidgetsFilter;
     protected final boolean mHasWorkProfile;
     // Number of recommendations displayed
@@ -190,14 +190,18 @@ public class WidgetsFullSheet extends BaseWidgetSheet
     protected RecyclerViewFastScroller mFastScroller;
     protected int mBottomPadding;
 
+    private boolean isActiveWorkEntry(WidgetsListBaseEntry entry) {
+        return mUserCache.getUserInfo(entry.mPkgItem.user).isWork()
+                && !mUserManagerState.isUserQuiet(entry.mPkgItem.user);
+    }
+
     public WidgetsFullSheet(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mDeviceProfile = mActivityContext.getDeviceProfile();
         mUserCache = UserCache.INSTANCE.get(context);
-        mHasWorkProfile = mUserCache.getUserProfiles()
-                .stream()
-                .anyMatch(user -> mUserCache.getUserInfo(user).isWork());
+        // No Personal and Work tabs: both are listed together.
+        mHasWorkProfile = false;
         mWorkWidgetsFilter = entry -> mHasWorkProfile
                 && mUserCache.getUserInfo(entry.mPkgItem.user).isWork()
                 && !mUserManagerState.isUserQuiet(entry.mPkgItem.user);
