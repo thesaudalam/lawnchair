@@ -1,4 +1,4 @@
-/*
+ /*
  * Copyright 2022, Lawnchair
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -193,7 +193,7 @@ class LawnchairLauncher : QuickstepLauncher() {
             if (intent.action == Intent.ACTION_SCREEN_OFF) {
                 screenWasOff = true
             } else {
-                if (isTransitionOn(context, KEY_UNLOCK)) animateHome(dragLayer, 0.85f)
+                if (isTransitionOn(context, KEY_UNLOCK)) animateHome(dragLayer, KEY_UNLOCK)
                 screenWasOff = false
                 leftHome = false
             }
@@ -534,7 +534,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         restartIfPending()
         // With recents enabled the system already animates the return home.
         if (leftHome && !screenWasOff && !LawnchairApp.isRecentsEnabled && isTransitionOn(this, KEY_CLOSE)) {
-            animateHome(dragLayer, 0.92f)
+            animateHome(dragLayer, KEY_CLOSE)
         }
         leftHome = false
         refreshPredictionContainersFromModel()
@@ -587,6 +587,13 @@ class LawnchairLauncher : QuickstepLauncher() {
     // Shizuku can come up after the launcher, or stop.
     private val liveCaptureListener = Runnable {
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) recheckGlassBlur()
+    }
+
+    override fun startActivitySafely(v: View?, intent: Intent, item: ItemInfo?): RunnableList? {
+        if (v != null && hasBeenResumed() && playSplash(v, dragLayer) { super.startActivitySafely(v, intent, item) }) {
+            return null
+        }
+        return super.startActivitySafely(v, intent, item)
     }
 
     override fun onStop() {
