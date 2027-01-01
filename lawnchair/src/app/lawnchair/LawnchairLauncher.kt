@@ -462,6 +462,9 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun getActivityLaunchOptions(v: View?, item: ItemInfo?): ActivityOptionsWrapper {
+        if (!LawnchairApp.isRecentsEnabled && v != null) {
+            return getActivityLaunchOptionsDefault(v)
+        }
         return runCatching {
             super.getActivityLaunchOptions(v, item)
         }.getOrElse {
@@ -486,7 +489,7 @@ class LawnchairLauncher : QuickstepLauncher() {
             }
         }
         val options = Utilities.allowBGLaunch(
-            ActivityOptions.makeClipRevealAnimation(
+            ActivityOptions.makeScaleUpAnimation(
                 v,
                 left,
                 top,
