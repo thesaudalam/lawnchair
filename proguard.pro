@@ -57,3 +57,4 @@
 # This shouldn't concern us much
 -dontwarn androidx.window.extensions.**
 -dontwarn androidx.window.sidecar.**
+-keep class app.lawnchair.CloneBadgeDrawable { <init>(); }
