@@ -105,7 +105,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private lateinit var qsbShell: ComposeView
     private lateinit var menuButton: TextView
     private var menuPopup: PopupWindow? = null
-    private var drawerTabs: DrawerTabs? = null
 
     private val launcher = context.launcher
     private val searchBarController = AllAppsSearchBarController()
@@ -384,7 +383,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private fun updateMenuButton() {
         val isTyping = input.hasFocus() || !input.text.isNullOrEmpty()
         menuButton.isVisible = !isTyping
-        drawerTabs?.setVisible(!isTyping)
         if (isTyping) menuPopup?.dismiss()
     }
 
@@ -621,7 +619,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             this,
         )
         input.initialize(appsView)
-        if (drawerTabs == null) drawerTabs = DrawerTabs(launcher, appsView)
     }
 
     override fun resetSearch() {
