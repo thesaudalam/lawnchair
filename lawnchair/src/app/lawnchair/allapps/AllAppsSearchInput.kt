@@ -7,6 +7,10 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
+import android.os.CancellationSignal
 import android.provider.SearchRecentSuggestions
 import android.text.Selection
 import android.text.SpannableStringBuilder
@@ -27,6 +31,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import android.widget.Toast
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -62,6 +67,8 @@ import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
 import app.lawnchair.theme.blur.BlurTokens
 import app.lawnchair.theme.blur.GlassDrawable
 import app.lawnchair.theme.color.tokens.ColorTokens
+import app.lawnchair.ui.preferences.PreferenceActivity
+import app.lawnchair.ui.preferences.navigation.AppDrawerHiddenApps
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.util.ProvideLifecycleState
 import com.android.launcher3.DeviceProfile
@@ -388,16 +395,29 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             ViewGroup.LayoutParams.WRAP_CONTENT,
             true,
         )
-        addMenuRow(menu, R.drawable.ic_widget, "Widgets", isFirst = true, isLast = false) {
+        val sortPrefs = context.getSharedPreferences("drawer_sort", Context.MODE_PRIVATE)
+        val reversed = sortPrefs.getBoolean("reverse", false)
+        val sortLabel = if (reversed) "Sort Z-A" else "Sort A-Z"
+        addMenuRow(menu, R.drawable.ic_apps, sortLabel, isFirst = true, isLast = false) {
+            popup.dismiss()
+            sortPrefs.edit().putBoolean("reverse", !reversed).apply()
+            launcher.appsView.appsStore.notifyUpdate()
+        }
+        addMenuRow(menu, R.drawable.ic_widget, "Widgets", isFirst = false, isLast = false) {
             popup.dismiss()
             WidgetsFullSheet.show(launcher, true)
         }
-        addMenuRow(menu, R.drawable.ic_setting, "App drawer", isFirst = false, isLast = true) {
+        addMenuRow(menu, R.drawable.ic_setting, "App drawer", isFirst = false, isLast = false) {
             popup.dismiss()
             val intent = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
                 .setPackage(context.packageName)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(intent) }
+        }
+
+        addMenuRow(menu, R.drawable.ic_lock, "Hidden apps", isFirst = false, isLast = true) {
+            popup.dismiss()
+            openHiddenApps()
         }
 
         menu.measure(
@@ -410,6 +430,34 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             -(menuButton.height + menu.measuredHeight + dpToPx(16)),
         )
         menuPopup = popup
+    }
+
+    /** Asks for the phone's screen lock, then opens the hidden apps screen. */
+    private fun openHiddenApps() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            Toast.makeText(context, "Needs Android 11 or newer", Toast.LENGTH_SHORT).show()
+            return
+        }
+        BiometricPrompt.Builder(context)
+            .setTitle("Hidden apps")
+            .setAllowedAuthenticators(
+                BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+            )
+            .build()
+            .authenticate(
+                CancellationSignal(),
+                context.mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        context.startActivity(PreferenceActivity.createIntent(context, AppDrawerHiddenApps))
+                    }
+
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        Toast.makeText(context, errString, Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
     }
 
     private fun addMenuRow(
