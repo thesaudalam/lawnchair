@@ -218,7 +218,6 @@ class LawnchairLauncher : QuickstepLauncher() {
             defaultOverlay.setEnableFeed(enable)
         }.launchIn(scope = lifecycleScope)
         launcher.stateManager.addStateListener(clearSearchStateListener)
-        launcher.stateManager.addStateListener(EditModeBar(this))
 
         LiveWallpaperCapture.addListener(liveCaptureListener)
         // Glass & blur: the launcher blurs the static wallpaper itself, see HomeBackdrop.
@@ -408,12 +407,6 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun showDefaultOptions(x: Float, y: Float) {
-        // Long press on the home screen opens edit mode, unless the home screen is locked.
-        if (!preferenceManager2.lockHomeScreen.firstCached()) {
-            stateManager.goToState(LauncherState.EDIT_MODE)
-            return
-        }
-
         val showWallpaperCarousel = "+carousel" in preferenceManager2.launcherPopupOrder.firstCached()
 
         if (showWallpaperCarousel) {
