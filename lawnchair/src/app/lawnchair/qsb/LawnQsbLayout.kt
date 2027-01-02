@@ -90,8 +90,8 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                         val state = rememberHotseatQsbState(
                             searchProvider = searchProvider,
                             themed = themed,
-                            showMic = voiceIntent != null,
-                            showLens = lensIntent != null,
+                            showMic = false,
+                            showLens = false,
                         )
 
                         val glassBackground = remember(context) {
@@ -150,6 +150,7 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                             state = state,
                             style = style,
                             actions = actions,
+                            label = context.getString(R.string.label_search),
                         )
                     }
                 }
@@ -216,25 +217,24 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
             return
         }
 
-        val requestedWidth = MeasureSpec.getSize(widthMeasureSpec)
+        // Small centered "Search" pill.
+        val density = resources.displayMetrics.density
+        val width = (112 * density).toInt().coerceAtMost(MeasureSpec.getSize(widthMeasureSpec))
         val height = MeasureSpec.getSize(heightMeasureSpec)
-        val cellWidth = DeviceProfile.calculateCellWidth(
-            requestedWidth,
-            dp.cellLayoutBorderSpacePx.x,
-            dp.numShownHotseatIcons,
-        )
-        val iconSize = (dp.iconSizePx * 0.92f).toInt()
-        val widthReduction = cellWidth - iconSize
-        val width = requestedWidth - widthReduction
         setMeasuredDimension(width, height)
+
+        // Keep the visible pill 36dp tall.
+        val inset = ((height - (36 * density).toInt()) / 2).coerceAtLeast(0)
+        if (paddingTop != inset || paddingBottom != inset) setPadding(0, inset, 0, inset)
 
         if (!composeView.isAttachedToWindow) {
             // Ignore to prevent crash on preview contexts
             return
         }
 
+        val childWidth = MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY)
         children.forEach { child ->
-            measureChildWithMargins(child, widthMeasureSpec, widthReduction, heightMeasureSpec, 0)
+            measureChildWithMargins(child, childWidth, 0, heightMeasureSpec, 0)
         }
     }
 
