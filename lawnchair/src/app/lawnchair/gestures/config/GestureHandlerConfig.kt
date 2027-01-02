@@ -8,6 +8,7 @@ import androidx.annotation.DrawableRes
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.graphics.createBitmap
 import app.lawnchair.gestures.handlers.GestureHandler
+import app.lawnchair.gestures.handlers.HiddenAppsGestureHandler
 import app.lawnchair.gestures.handlers.NoOpGestureHandler
 import app.lawnchair.gestures.handlers.OpenAppDrawerGestureHandler
 import app.lawnchair.gestures.handlers.OpenAppGestureHandler
@@ -127,6 +128,13 @@ sealed class GestureHandlerConfig {
     data object OpenAssistant :
         Simple(R.string.gesture_handler_open_assistant, ::OpenAssistantHandler) {
         override val iconRes = R.drawable.ic_mic_flat
+    }
+
+    @Serializable
+    @SerialName("hiddenApps")
+    data object HiddenApps :
+        Simple(R.string.hidden_apps_label, ::HiddenAppsGestureHandler) {
+        override val iconRes = R.drawable.ic_lock
     }
 
     @Serializable

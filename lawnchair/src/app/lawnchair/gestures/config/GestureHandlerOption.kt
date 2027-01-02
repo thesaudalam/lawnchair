@@ -32,6 +32,8 @@ sealed class GestureHandlerOption(
     data object OpenSearch : Simple(GestureHandlerConfig.OpenSearch)
     data object OpenAssistant : Simple(GestureHandlerConfig.OpenAssistant)
 
+    data object HiddenApps : Simple(GestureHandlerConfig.HiddenApps)
+
     data object OpenApp : GestureHandlerOption(
         R.string.gesture_handler_open_app_option,
         R.drawable.ic_launcher_home,
