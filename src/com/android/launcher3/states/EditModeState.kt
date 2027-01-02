@@ -16,6 +16,7 @@
 package com.android.launcher3.states
 
 import android.content.Context
+import android.view.View
 import com.android.launcher3.Flags.enableScalingRevealHomeAnimation
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherState
@@ -47,7 +48,7 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
             val top = grid.getInsets().top + grid.workspacePadding.top + doneSpace
 
             // LC: the page runs down to just above the round buttons.
-            val buttonsSpace = 140 * launcher.resources.displayMetrics.density
+            val buttonsSpace = 148 * launcher.resources.displayMetrics.density
             val bottom = launcher.dragLayer.height - grid.getInsets().bottom - buttonsSpace
             return top to bottom
         }
@@ -63,8 +64,9 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
 
             val workspaceWidth = grid.deviceProperties.availableWidthPx
             val scaledWorkspaceWidth = workspaceWidth * scale
-            val maxAvailableWidth =
-                workspaceWidth - (2 * grid.workspaceSpringLoadedMinNextPageVisiblePx)
+            // LC: a big page, with only a sliver of the next one showing.
+            val sideSpace = 24 * launcher.resources.displayMetrics.density
+            val maxAvailableWidth = workspaceWidth - (2 * sideSpace)
             if (scaledWorkspaceWidth > maxAvailableWidth) {
                 scale *= maxAvailableWidth / scaledWorkspaceWidth
             }
@@ -90,7 +92,7 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
         }
     }
 
-    override fun getTransitionDuration(context: ActivityContext, isToState: Boolean) = 150
+    override fun getTransitionDuration(context: ActivityContext, isToState: Boolean) = 300
 
     override fun <T> getDepthUnchecked(context: T): Float where T : Context?, T : ActivityContext? {
         if (enableScalingRevealHomeAnimation()) {
@@ -103,9 +105,13 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
     override fun getWorkspaceScaleAndTranslation(launcher: Launcher): ScaleAndTranslation =
         getEditModeWorkspaceScaleAndTranslation(launcher)
 
+    // LC: the hotseat is hidden here, and the page dots move with its translation.
     override fun getHotseatScaleAndTranslation(launcher: Launcher): ScaleAndTranslation {
-        val offset = getEditModePageStripHeightPx(launcher).toFloat()
-        return ScaleAndTranslation(1f, 0f, -offset)
+        val dots = launcher.workspace.pageIndicator as View
+        val density = launcher.resources.displayMetrics.density
+        val target = launcher.dragLayer.height - launcher.deviceProfile.getInsets().bottom - 124 * density
+        val offset = target - (dots.top + dots.height / 2f)
+        return ScaleAndTranslation(1f, 0f, offset)
     }
 
     override fun getWorkspaceBackgroundAlpha(launcher: Launcher): Float {
