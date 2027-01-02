@@ -876,7 +876,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         int padding = hasHeaderContent ? mHeader.getMaxTranslation() : 0;
         mAH.forEach(adapterHolder -> {
-            adapterHolder.mPadding.top = padding;
+            // LC: room for the "All | Categories" tabs.
+            int tabsSpace = adapterHolder.isMain()
+                    ? (int) (56 * getResources().getDisplayMetrics().density) : 0;
+            adapterHolder.mPadding.top = padding + tabsSpace;
             adapterHolder.applyPadding();
             if (adapterHolder.mRecyclerView != null) {
                 adapterHolder.mRecyclerView.scrollToTop();
