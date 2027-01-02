@@ -13,8 +13,10 @@ import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import app.lawnchair.LawnchairLauncher
+import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.allapps.ActivityAllAppsContainerView
+import com.android.launcher3.statemanager.StateManager
 
 /** "All | Categories" pill on top of the app drawer and an A-Z column on its right. */
 class DrawerTabs(
@@ -25,12 +27,27 @@ class DrawerTabs(
     private val tabs = LinearLayout(launcher)
     private val letters = LinearLayout(launcher).apply { orientation = LinearLayout.VERTICAL }
     private var shownLetters = emptyList<String>()
+    private val categories = CategoryDrawer(launcher)
+    private var showingCategories = false
+    private var shown = true
+    private val allTab = tab("All") { select(false) }
+    private val categoriesTab = tab("Categories") { select(true) }
 
     init {
         tabs.background = pill(0xFF3A373F.toInt())
         tabs.setPadding(dp(3), dp(3), dp(3), dp(3))
-        tabs.addView(tab("All", true) { scrollTo(0) }, dp(84), dp(34))
-        tabs.addView(tab("Categories", false) { CategoryDrawer(launcher).show() }, dp(110), dp(34))
+        tabs.addView(allTab, dp(84), dp(34))
+        tabs.addView(categoriesTab, dp(110), dp(34))
+        appsView.addView(categories.view, RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
+        // The drawer always reopens on "All".
+        launcher.stateManager.addStateListener(
+            object : StateManager.StateListener<LauncherState> {
+                override fun onStateTransitionComplete(finalState: LauncherState) {
+                    if (finalState == LauncherState.NORMAL) select(false)
+                }
+            },
+        )
+        select(false)
 
         val tabParams = RelativeLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -48,9 +65,32 @@ class DrawerTabs(
     }
 
     fun setVisible(visible: Boolean) {
-        val visibility = if (visible) View.VISIBLE else View.GONE
-        tabs.visibility = visibility
-        letters.visibility = visibility
+        shown = visible
+        update()
+    }
+
+    fun showCategories() = select(true)
+
+    private fun select(showCategories: Boolean) {
+        showingCategories = showCategories
+        if (showCategories) categories.refresh() else scrollTo(0)
+        style(allTab, !showCategories)
+        style(categoriesTab, showCategories)
+        update()
+        place()
+    }
+
+    private fun style(tab: TextView, selected: Boolean) {
+        tab.setTextColor(if (selected) Color.BLACK else Color.WHITE)
+        tab.background = if (selected) pill(0xFFE6E1E9.toInt()) else null
+    }
+
+    private fun update() {
+        val page = shown && showingCategories
+        tabs.visibility = if (shown) View.VISIBLE else View.GONE
+        categories.view.visibility = if (page) View.VISIBLE else View.GONE
+        letters.visibility = if (shown && !showingCategories) View.VISIBLE else View.GONE
+        appsView.activeRecyclerView?.visibility = if (page) View.INVISIBLE else View.VISIBLE
     }
 
     private fun dp(value: Int) = (value * launcher.resources.displayMetrics.density).toInt()
@@ -60,12 +100,10 @@ class DrawerTabs(
         cornerRadius = dp(22).toFloat()
     }
 
-    private fun tab(label: String, selected: Boolean, onClick: () -> Unit) = TextView(launcher).apply {
+    private fun tab(label: String, onClick: () -> Unit) = TextView(launcher).apply {
         text = label
         textSize = 14f
         gravity = Gravity.CENTER
-        setTextColor(if (selected) Color.BLACK else Color.WHITE)
-        if (selected) background = pill(0xFFE6E1E9.toInt())
         setOnClickListener { onClick() }
     }
 
@@ -77,6 +115,12 @@ class DrawerTabs(
         tabs.translationY = (bounds.top + list.paddingTop - dp(50)).toFloat()
         letters.translationY = (bounds.top + list.paddingTop + dp(16)).toFloat()
         appsView.findViewById<View>(R.id.fast_scroller)?.visibility = View.INVISIBLE
+        val page = categories.view
+        page.translationY = (bounds.top + list.paddingTop - dp(8)).toFloat()
+        val pageHeight = bounds.height() - list.paddingTop - list.paddingBottom + dp(8)
+        if (pageHeight > 0 && page.layoutParams.height != pageHeight) {
+            page.layoutParams = page.layoutParams.apply { height = pageHeight }
+        }
         updateLetters(bounds.height() - list.paddingTop - list.paddingBottom - dp(32))
     }
 

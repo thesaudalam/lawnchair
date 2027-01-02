@@ -1,9 +1,8 @@
 package app.lawnchair.allapps
 
-import android.app.Dialog
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -19,21 +18,25 @@ import app.lawnchair.preferences2.firstCached
 import app.lawnchair.util.categorizeAppsWithSystemAndGoogle
 import com.android.launcher3.model.data.AppInfo
 
-/** Full screen "Categories" view of the app drawer. */
+/** "Categories" page shown inside the app drawer, under the tabs. */
 class CategoryDrawer(private val launcher: LawnchairLauncher) {
 
-    private val dialog = Dialog(launcher, android.R.style.Theme_Material_NoActionBar)
+    companion object {
+        const val PAGE_TAG = "drawer_categories"
+    }
+
     private val content = LinearLayout(launcher).apply { orientation = LinearLayout.VERTICAL }
 
-    fun show() {
-        val scroll = ScrollView(launcher).apply {
-            fitsSystemWindows = true
-            addView(content)
-        }
-        dialog.setContentView(scroll)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(0xF2141218.toInt()))
+    val view = ScrollView(launcher).apply {
+        // Looked up by the drawer so that scrolling this page doesn't close it.
+        tag = PAGE_TAG
+        isVerticalScrollBarEnabled = false
+        addView(content)
+    }
+
+    fun refresh() {
         showCategories()
-        dialog.show()
+        view.scrollTo(0, 0)
     }
 
     private fun dp(value: Int) = (value * launcher.resources.displayMetrics.density).toInt()
@@ -44,15 +47,13 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
     }
 
     private fun categories(): Map<String, List<AppInfo>> {
-        val hidden = PreferenceManager2.getInstance(launcher).hiddenApps.firstCached()
-        val apps = launcher.appsView.appsStore.apps
-            .filter { it.toComponentKey().toString() !in hidden }
-        return categorizeAppsWithSystemAndGoogle(apps, launcher).filterValues { it.isNotEmpty() }
+        return categorizeAppsWithSystemAndGoogle(visibleApps(), launcher)
+            .filterValues { it.isNotEmpty() }
     }
 
     private fun showCategories() {
         content.removeAllViews()
-        content.addView(header("‹  All apps", "Categories") { dialog.dismiss() })
+        recentlyInstalled()?.let { content.addView(it) }
         val grid = GridLayout(launcher).apply { columnCount = 2 }
         val cardWidth = (launcher.resources.displayMetrics.widthPixels - dp(48)) / 2
         categories().forEach { (name, apps) ->
@@ -103,6 +104,46 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
             addView(icons, ViewGroup.LayoutParams.MATCH_PARENT, size)
             addView(title, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
+    }
+
+    private fun recentlyInstalled(): View? {
+        val packages = launcher.packageManager
+        val recent = visibleApps()
+            .filter { it.appInfoFlags and ApplicationInfo.FLAG_SYSTEM == 0 }
+            .sortedByDescending { app ->
+                val name = app.targetPackage.orEmpty()
+                runCatching { packages.getPackageInfo(name, 0).firstInstallTime }.getOrDefault(0L)
+            }
+            .take(4)
+        if (recent.isEmpty()) return null
+        val width = launcher.resources.displayMetrics.widthPixels - dp(32)
+        val row = LinearLayout(launcher).apply {
+            background = card()
+            setPadding(dp(8), dp(14), dp(8), dp(14))
+        }
+        recent.forEach { app ->
+            val icon = icon(app, 0) { launch(app) }
+            row.addView(icon, LinearLayout.LayoutParams(0, dp(54), 1f))
+        }
+        val title = TextView(launcher).apply {
+            text = "Recently installed"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        return LinearLayout(launcher).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), 0)
+            addView(row, width, ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(title, width, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+    }
+
+    private fun visibleApps(): List<AppInfo> {
+        val hidden = PreferenceManager2.getInstance(launcher).hiddenApps.firstCached()
+        return launcher.appsView.appsStore.apps
+            .filter { it.toComponentKey().toString() !in hidden }
     }
 
     private fun showCategory(name: String, apps: List<AppInfo>) {
@@ -162,7 +203,6 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
 
     private fun launch(app: AppInfo) {
         val component = app.targetComponent ?: return
-        dialog.dismiss()
         runCatching {
             launcher.getSystemService(LauncherApps::class.java)
                 .startMainActivity(component, app.user, null, null)

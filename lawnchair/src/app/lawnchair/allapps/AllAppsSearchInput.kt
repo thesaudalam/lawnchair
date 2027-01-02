@@ -407,7 +407,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         }
         addMenuRow(menu, R.drawable.ic_apps, "Categories", isFirst = false, isLast = false) {
             popup.dismiss()
-            CategoryDrawer(launcher).show()
+            drawerTabs?.showCategories()
         }
         addMenuRow(menu, R.drawable.ic_widget, "Widgets", isFirst = false, isLast = false) {
             popup.dismiss()
