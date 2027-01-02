@@ -534,6 +534,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (dragLayer.isEventOverView(mBottomSheetHandleArea, ev)) {
             return true;
         }
+        // LC: let the categories page scroll back up before the drawer closes.
+        View page = findViewWithTag("drawer_categories");
+        if (page != null && page.isShown() && dragLayer.isEventOverView(page, ev)) {
+            return !page.canScrollVertically(-1);
+        }
         AllAppsRecyclerView rv = getActiveRecyclerView();
         if (rv == null) {
             return true;
