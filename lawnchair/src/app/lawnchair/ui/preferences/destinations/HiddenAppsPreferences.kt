@@ -16,22 +16,35 @@
 
 package app.lawnchair.ui.preferences.destinations
 
+import android.content.pm.LauncherApps
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.preferenceManager2
@@ -94,6 +107,15 @@ fun HiddenAppsPreferences(
                         if (isHidden) newSet.add(key) else newSet.remove(key)
                         adapter.onChange(newSet)
                     }
+                    // Hidden apps as a grid on top: tap one to open it.
+                    val hidden = apps.filter { hiddenApps.contains(it.key.toString()) }
+                    if (hidden.isNotEmpty()) {
+                        item { SectionTitle("Hidden apps") }
+                        items(hidden.chunked(4).size) { row ->
+                            HiddenAppsRow(hidden.chunked(4)[row])
+                        }
+                        item { SectionTitle("All apps") }
+                    }
                     preferenceGroupItems(
                         items = apps,
                         isFirstChild = true,
@@ -123,6 +145,56 @@ fun HiddenAppsPreferences(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+    )
+}
+
+@Composable
+private fun HiddenAppsRow(apps: List<App>) {
+    val context = LocalContext.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        apps.forEach { app ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .width(90.dp)
+                    .clickable {
+                        runCatching {
+                            context.getSystemService(LauncherApps::class.java)
+                                .startMainActivity(app.key.componentName, app.key.user, null, null)
+                        }
+                    }
+                    .padding(vertical = 10.dp),
+            ) {
+                Image(
+                    bitmap = app.icon.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.size(54.dp),
+                )
+                Text(
+                    text = app.label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
         }
     }
