@@ -42,7 +42,7 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
     private fun dp(value: Int) = (value * launcher.resources.displayMetrics.density).toInt()
 
     private fun card() = GradientDrawable().apply {
-        setColor(colors.container)
+        setColor(this@CategoryDrawer.colors.container)
         cornerRadius = dp(24).toFloat()
     }
 
