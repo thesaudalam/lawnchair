@@ -88,7 +88,12 @@ class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateL
         val overlay = Overlay(launcher)
         overlay.addView(done, doneParams)
         overlay.addView(bar, barParams)
-        launcher.dragLayer.addView(overlay)
+        // Without an explicit size the drag layer wraps the frame, which puts the bar at the top.
+        launcher.dragLayer.addView(
+            overlay,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
         views = listOf(overlay)
     }
 
