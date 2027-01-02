@@ -46,18 +46,9 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
             val doneSpace = 56 * launcher.resources.displayMetrics.density
             val top = grid.getInsets().top + grid.workspacePadding.top + doneSpace
 
-            val stripHeightPx = getEditModePageStripHeightPx(launcher)
-            val bottomGap =
-                launcher.resources.getDimensionPixelSize(
-                    R.dimen.edit_mode_workspace_bottom_gap,
-                )
-            val hotseat = launcher.hotseat
-            val bottom =
-                if (hotseat.top > 0) {
-                    hotseat.top + hotseat.translationY - bottomGap
-                } else {
-                    grid.getCellLayoutSpringLoadShrunkBottom(launcher) - stripHeightPx
-                }
+            // LC: the page runs down to just above the round buttons.
+            val buttonsSpace = 140 * launcher.resources.displayMetrics.density
+            val bottom = launcher.dragLayer.height - grid.getInsets().bottom - buttonsSpace
             return top to bottom
         }
 
@@ -118,7 +109,7 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
     }
 
     override fun getWorkspaceBackgroundAlpha(launcher: Launcher): Float {
-        return 0.08f
+        return 0f
     }
 
     override fun onLeavingState(launcher: Launcher?, toState: LauncherState?) {
