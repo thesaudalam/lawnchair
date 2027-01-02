@@ -590,8 +590,16 @@ public class Hotseat extends FrameLayout implements Insettable {
         int paddingBottom = getPaddingBottom();
 
         DeviceProfile dp = mActivity.getDeviceProfile();
-        mIconsContainer.layout(paddingLeft, paddingTop, width - paddingRight,
-                height - paddingBottom);
+        // LC: put the search pill above the dock icons instead of below them.
+        int qsbHeight = dp.getHotseatProfile().getQsbHeight();
+        int iconShift = 0;
+        if (mQsb instanceof app.lawnchair.qsb.LawnQsbLayout && mQsb.getVisibility() != GONE
+                && !dp.isQsbInline && !dp.isVerticalBarLayout()) {
+            iconShift = Math.max(0, height - dp.getQsbOffsetY()
+                    - paddingTop - dp.hotseatCellHeightPx);
+        }
+        mIconsContainer.layout(paddingLeft, paddingTop + iconShift, width - paddingRight,
+                height - paddingBottom + iconShift);
 
         int containerWidth = mIconsContainer.getWidth();
         int containerHeight = mIconsContainer.getHeight();
@@ -622,6 +630,10 @@ public class Hotseat extends FrameLayout implements Insettable {
 
         int bottom = height - dp.getQsbOffsetY();
         int top = bottom - dp.getHotseatProfile().getQsbHeight();
+        if (iconShift > 0) {
+            top = paddingTop;
+            bottom = top + qsbHeight;
+        }
         mQsb.layout(left, top, right, bottom);
     }
 
