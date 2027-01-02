@@ -75,6 +75,7 @@ fun DockSearchPreference(
         val isLawnchairHotseat = hotseatModeAdapter.state.value == LawnchairHotseat
         if (hotseatEnabled) {
             Column {
+                SearchPillPreferences()
                 PreferenceGroup {
                     HotseatModePreference(
                         adapter = hotseatModeAdapter,
