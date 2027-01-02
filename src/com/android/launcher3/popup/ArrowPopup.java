@@ -250,7 +250,8 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
         for (int i = 0; i < count; i++) {
             View view = viewGroup.getChildAt(i);
             if (view.getVisibility() == VISIBLE) {
-                if (lastView != null && (isShortcutContainer(lastView))) {
+                if (lastView != null
+                        && (isShortcutContainer(lastView) || isShortcutOrWrapper(lastView))) {
                     MarginLayoutParams mlp = (MarginLayoutParams) lastView.getLayoutParams();
                     mlp.bottomMargin = mChildContainerMargin;
                 }
@@ -284,7 +285,10 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
                     }
                 }
 
-                setChildColor(view, backgroundColor, colorAnimator);
+                // LC: each shortcut row is its own card, so it keeps a solid color.
+                int rowColor = colors != null && isShortcutOrWrapper(view)
+                        ? colors[0] : backgroundColor;
+                setChildColor(view, rowColor, colorAnimator);
             }
         }
 
