@@ -88,7 +88,9 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
             val myCenter = ws.top + halfHeight
             val cellTopFromCenter = halfHeight - ws.getChildAt(0).top
             val actualCellTop = myCenter - cellTopFromCenter * scale
-            return ScaleAndTranslation(scale, 0f, top - actualCellTop)
+            val pageHeight = launcher.deviceProfile.cellLayoutHeight * scale
+val pageTop = (bottom - pageHeight).coerceAtLeast(top)
+return ScaleAndTranslation(scale, 0f, pageTop - actualCellTop)
         }
     }
 
