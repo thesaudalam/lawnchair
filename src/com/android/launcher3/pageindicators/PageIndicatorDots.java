@@ -429,7 +429,7 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
                 ? MeasureSpec.getSize(heightMeasureSpec)
                 : (int) (HEIGHT_MULTIPLIER * mDotRadius);
         setMeasuredDimension(getId() == R.id.page_indicator
-                ? Math.max(width, (int) px(100)) : width, height);
+                ? Math.max(width, (int) px(160)) : width, height);
     }
 
     // LC: "Search" pill while idle, dots while swiping.
@@ -439,6 +439,33 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         mShowDots = false;
         invalidate();
     };
+
+    private boolean mEditMode;
+
+    public void setEditMode(boolean editMode) {
+        mEditMode = editMode;
+        invalidate();
+    }
+
+    private void drawEditPill(Canvas canvas) {
+        float step = px(19);
+        float w = mNumPages * step + px(16);
+        float h = Math.min(getHeight(), px(32));
+        float left = (getWidth() - w) / 2f;
+        float cy = getHeight() / 2f;
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(0x44FFFFFF);
+        canvas.drawRoundRect(left, cy - h / 2, left + w, cy + h / 2, h / 2, h / 2, paint);
+        paint.setColor(0xFFFFFFFF);
+        paint.setStrokeWidth(px(1.5f));
+        float x = left + px(8) + step / 2;
+        for (int i = 0; i < mNumPages; i++) {
+            int page = mIsRtl ? mNumPages - 1 - i : i;
+            paint.setStyle(page == Math.round(mCurrentPosition) ? Style.FILL : Style.STROKE);
+            canvas.drawCircle(x, cy, px(4), paint);
+            x += step;
+        }
+    }
 
     private float px(float dp) {
         return dp * getResources().getDisplayMetrics().density;
@@ -458,6 +485,7 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         super.onAttachedToWindow();
         if (getId() != R.id.page_indicator) return;
         setOnClickListener(v -> {
+            if (mEditMode) return;
             try {
                 getContext().startActivity(new android.content.Intent(
                         "android.search.action.GLOBAL_SEARCH")
@@ -486,6 +514,10 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (mEditMode && getId() == R.id.page_indicator) {
+            drawEditPill(canvas);
+            return;
+        }
         if (drawSearchPill(canvas)) return;
 
         if (mNumPages < 2) {
