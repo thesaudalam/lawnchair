@@ -42,7 +42,9 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
 
         private fun getEditModeWorkspaceVerticalBounds(launcher: Launcher): Pair<Float, Float> {
             val grid = launcher.deviceProfile
-            val top = (grid.getInsets().top + grid.workspacePadding.top).toFloat()
+            // LC: extra space so that the Done button doesn't cover the page.
+            val doneSpace = 56 * launcher.resources.displayMetrics.density
+            val top = grid.getInsets().top + grid.workspacePadding.top + doneSpace
 
             val stripHeightPx = getEditModePageStripHeightPx(launcher)
             val bottomGap =
@@ -116,7 +118,7 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
     }
 
     override fun getWorkspaceBackgroundAlpha(launcher: Launcher): Float {
-        return 0.2f
+        return 0.08f
     }
 
     override fun onLeavingState(launcher: Launcher?, toState: LauncherState?) {
