@@ -9,11 +9,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.lawnchair.ui.preferences.PreferenceActivity
-import app.lawnchair.ui.preferences.navigation.HomeScreen
+import app.lawnchair.ui.preferences.navigation.General
 import app.lawnchair.ui.preferences.navigation.HomeScreenGrid
 import com.android.launcher3.Insettable
 import com.android.launcher3.LauncherState
@@ -65,18 +66,22 @@ class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateL
         doneParams.rightMargin = dp(20)
 
         val bar = LinearLayout(launcher).apply { orientation = LinearLayout.HORIZONTAL }
-        addAction(bar, R.drawable.ic_widget, "Widgets") { launcher.openWidgetPicker() }
         addAction(bar, R.drawable.ic_wallpaper, "Wallpapers") {
             runCatching { launcher.startActivity(Intent(Intent.ACTION_SET_WALLPAPER)) }
         }
+        addAction(bar, android.R.drawable.ic_menu_gallery, "Icons") {
+            launcher.startActivity(PreferenceActivity.createIntent(launcher, General))
+        }
+        addAction(bar, R.drawable.ic_widget, "Widgets") { launcher.openWidgetPicker() }
         addAction(bar, R.drawable.ic_apps, "Layout") {
             launcher.startActivity(PreferenceActivity.createIntent(launcher, HomeScreenGrid))
         }
-        addAction(bar, android.R.drawable.ic_menu_manage, "Home") {
-            launcher.startActivity(PreferenceActivity.createIntent(launcher, HomeScreen))
-        }
-        addAction(bar, R.drawable.ic_setting, "Settings") {
+        addAction(bar, R.drawable.ic_setting, "More") {
             launcher.startActivity(Intent(launcher, PreferenceActivity::class.java))
+        }
+        val scroller = HorizontalScrollView(launcher).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(bar)
         }
         val barParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -88,7 +93,7 @@ class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateL
         // The drag layer drops gravity, so position both inside our own full screen frame.
         val overlay = Overlay(launcher)
         overlay.addView(done, doneParams)
-        overlay.addView(bar, barParams)
+        overlay.addView(scroller, barParams)
         // Without an explicit size the drag layer wraps the frame, which puts the bar at the top.
         launcher.dragLayer.addView(
             overlay,
@@ -122,7 +127,7 @@ class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateL
         }
         column.addView(icon, LinearLayout.LayoutParams(dp(56), dp(56)))
         column.addView(title)
-        bar.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(column, LinearLayout.LayoutParams(dp(84), ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
     private fun hide() {
