@@ -257,8 +257,15 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
                         .filter(mPrivateProviderManager.getItemInfoMatcher());
             }
         }
-        appSteam = appSteam.sorted(mAppNameComparator);
-        privateAppStream = privateAppStream.sorted(mAppNameComparator);
+        // LC: "Sort A-Z / Z-A" from the drawer menu.
+        java.util.Comparator<AppInfo> order = mAppNameComparator;
+        if (((android.content.Context) mActivityContext)
+                .getSharedPreferences("drawer_sort", android.content.Context.MODE_PRIVATE)
+                .getBoolean("reverse", false)) {
+            order = order.reversed();
+        }
+        appSteam = appSteam.sorted(order);
+        privateAppStream = privateAppStream.sorted(order);
 
         // As a special case for some languages (currently only Simplified Chinese), we may need to
         // coalesce sections
