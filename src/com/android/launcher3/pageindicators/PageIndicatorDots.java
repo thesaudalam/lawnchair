@@ -59,9 +59,6 @@ import app.lawnchair.theme.color.tokens.ColorTokens;
 /**
  * {@link PageIndicator} which shows dots per page. The active page is shown with the current
  * accent color.
- * <p>
- * TODO(b/402258632): Split PageIndicatorDots into 2 different classes: FolderPageIndicator &
- * WorkspacePageIndicator. A lot of the functionality in this class is only used by one UI purpose.
  */
 public class PageIndicatorDots extends View implements Insettable, PageIndicator {
     private static final float SHIFT_PER_ANIMATION = 0.5f;
@@ -86,10 +83,8 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
     private static final int INVISIBLE_ALPHA = 0;
     private Paint mPaginationPaint;
 
-    // This value approximately overshoots to 1.5 times the original size.
     private static final float ENTER_ANIMATION_OVERSHOOT_TENSION = 4.9f;
 
-    // This is used to optimize the onDraw method by not constructing a new RectF each draw.
     private static final RectF sTempRect = new RectF();
     private static final RectF sLastActiveRect = new RectF();
 
@@ -135,15 +130,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
     private boolean mIsMoveAnimationQueued;
     private int mToAlpha;
 
-    /**
-     * The current position of the active dot including the animation progress.
-     * For ex:
-     * 0.0  => Active dot is at position 0
-     * 0.33 => Active dot is at position 0 and is moving towards 1
-     * 0.50 => Active dot is at position [0, 1]
-     * 0.77 => Active dot has left position 0 and is collapsing towards position 1
-     * 1.0  => Active dot is at position 1
-     */
     private float mCurrentPosition;
     private int mLastPosition;
     private float mFinalPosition;
@@ -183,6 +169,8 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
 
     @Override
     public void setScroll(int currentScroll, int totalScroll) {
+        showDotsBriefly(currentScroll);
+
         if (currentScroll == 0 && totalScroll == 0) {
             CURRENT_POSITION.set(this, (float) mActivePage);
             return;
@@ -192,7 +180,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
             return;
         }
 
-        // Skip scroll update during binding. We will update it when binding completes.
         if (mIsScrollPaused) {
             return;
         }
@@ -212,18 +199,13 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
             float position = currentScroll / scrollPerPage;
 
             if (mAnimator == null) {
-                // mLastPosition is used to determine which dots should be growing / shrinking.
-                // Update it when the scroll moves pages. Fling animations also update mLastPosition
                 if (Math.abs(mLastPosition - position) > 1) {
                     mLastPosition = Math.round(position);
                 }
                 mFinalPosition = mLastPosition + (position > mLastPosition ? 1 : -1);
 
-                // Update current position for smooth continuous animation without lag
                 CURRENT_POSITION.set(this, position);
 
-                // For queued animations (e.g. boundary wrap or multi-page jumps), trigger the snap
-                // once scroll is within 1 page of the target.
                 if (mIsMoveAnimationQueued && Math.abs(mActivePage - position) <= 1) {
                     animateToPosition(mActivePage);
                 }
@@ -241,19 +223,16 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
 
             float scrollThreshold = SHIFT_THRESHOLD * scrollPerPage;
             if (currentScroll < pageToLeftScroll + scrollThreshold) {
-                // scroll is within the left page's threshold
                 animateToPosition(pageToLeft);
                 if (mShouldAutoHide) {
                     hideAfterDelay();
                 }
             } else if (currentScroll > pageToRightScroll - scrollThreshold) {
-                // scroll is far enough from left page to go to the right page
                 animateToPosition(pageToLeft + 1);
                 if (mShouldAutoHide) {
                     hideAfterDelay();
                 }
             } else {
-                // scroll is between left and right page
                 animateToPosition(pageToLeft + SHIFT_PER_ANIMATION);
                 if (mShouldAutoHide) {
                     mDelayedPaginationFadeHandler.removeCallbacksAndMessages(null);
@@ -284,7 +263,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
 
     private void animatePaginationToAlpha(int alpha) {
         if (alpha == mToAlpha) {
-            // Ignore the new animation if it is going to the same alpha as the current animation.
             return;
         }
 
@@ -293,8 +271,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         }
         mAlphaAnimator = ObjectAnimator.ofInt(this, PAGINATION_ALPHA,
                 alpha);
-        // If we are animating to decrease the alpha, then it's a fade out animation
-        // whereas if we are animating to increase the alpha, it's a fade in animation.
         mAlphaAnimator.setDuration(alpha < mToAlpha
                 ? PAGINATION_FADE_OUT_DURATION
                 : PAGINATION_FADE_IN_DURATION);
@@ -308,9 +284,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         mToAlpha = alpha;
     }
 
-    /**
-     * Pauses all currently running animations.
-     */
     @Override
     public void pauseAnimations() {
         if (mAlphaAnimator != null) {
@@ -318,9 +291,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         }
     }
 
-    /**
-     * Force-ends all currently running or paused animations.
-     */
     @Override
     public void skipAnimationsToEnd() {
         if (mAlphaAnimator != null) {
@@ -344,9 +314,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
             mAnimator.addListener(new AnimationCycleListener());
             mAnimator.setDuration(ANIMATION_DURATION);
             if (enableLauncherVisualRefresh()) {
-                // If user performs fling with only 11% of the distance to go, we don't want the
-                // animation to be 150 ms long so we tether it to the scroll distance remaining.
-                // Large jump scrolls can be more than 1, so we cap the animation time.
                 float remainingScroll = Math.min(1, Math.abs(position - mCurrentPosition));
                 mAnimator.setDuration((long) (ANIMATION_DURATION * remainingScroll));
                 mAnimator.setInterpolator(new OvershootInterpolator());
@@ -365,16 +332,11 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         CURRENT_POSITION.set(this, mFinalPosition);
     }
 
-    /**
-     * Sets up up the page indicator to play the entry animation.
-     * {@link #playEntryAnimation()} must be called after this.
-     */
     public void prepareEntryAnimation() {
         mEntryAnimationRadiusFactors = new float[mNumPages];
         invalidate();
     }
 
-    // TODO(b/394355070): Verify Folder Entry Animation works correctly with visual updates
     public void playEntryAnimation() {
         int count = mEntryAnimationRadiusFactors.length;
         if (count == 0) {
@@ -412,15 +374,8 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         animSet.start();
     }
 
-    /**
-     * Performs a move-bounce animation upon fling. Flings happen in between 2 positions. Either we
-     * are coming from the right one, and going to the left, or vice versa. Ex. 3.7 current pos with
-     * left swipe means last=3, target=4. Slow scroll page-changes also update mLastPosition.
-     */
     @Override
     public void setActiveMarker(int activePage) {
-        // In unfolded foldables, every page has two CellLayouts, so we need to halve the active
-        // page for it to be accurate.
         if (mIsTwoPanels && !FOLDABLE_SINGLE_PAGE.get()) {
             activePage = activePage / 2;
         }
@@ -430,8 +385,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
             mActivePage = activePage;
 
             if (Flags.enableLauncherVisualRefresh()) {
-                // If the animation is a local snap, then immediately perform it. Otherwise, delay
-                // snap animation until current scroll is within 1 page of the target page.
                 if (Math.abs(mActivePage - mCurrentPosition) <= 1) {
                     animateToPosition(activePage);
                 } else {
@@ -446,7 +399,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
     public void setMarkersCount(int numMarkers) {
         mNumPages = numMarkers;
 
-        // If the last page gets removed we want to go to the previous page.
         if (mNumPages > 0 && mNumPages == mActivePage) {
             mActivePage--;
             CURRENT_POSITION.set(this, (float) mActivePage);
@@ -459,7 +411,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
     public void setPauseScroll(boolean pause, boolean isTwoPanels) {
         mIsTwoPanels = isTwoPanels;
 
-        // Reapply correct current position which was skipped during setScroll.
         if (mIsScrollPaused && !pause) {
             CURRENT_POSITION.set(this, (float) mActivePage);
         }
@@ -469,21 +420,74 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        // Add extra spacing of mDotRadius on all sides so than entry animation could be run
         int width = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY ?
                 MeasureSpec.getSize(widthMeasureSpec)
                 : enableLauncherVisualRefresh()
-                        // #ofGaps*gap_size + (#ofDots + 1 for double size dot)*dot_size
                         ? (int) (((mNumPages - 1) * mGapWidth) + ((1 + mNumPages) * mDotRadius * 2))
                         : (int) ((mNumPages * WIDTH_MULTIPLIER + 2) * mDotRadius);
         int height = MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY
                 ? MeasureSpec.getSize(heightMeasureSpec)
                 : (int) (HEIGHT_MULTIPLIER * mDotRadius);
-        setMeasuredDimension(width, height);
+        setMeasuredDimension(getId() == R.id.page_indicator
+                ? Math.max(width, (int) px(100)) : width, height);
+    }
+
+    // LC: "Search" pill while idle, dots while swiping.
+    private boolean mShowDots;
+    private int mSeenScroll;
+    private final Runnable mShowSearchRunnable = () -> {
+        mShowDots = false;
+        invalidate();
+    };
+
+    private float px(float dp) {
+        return dp * getResources().getDisplayMetrics().density;
+    }
+
+    private void showDotsBriefly(int scroll) {
+        if (scroll == mSeenScroll) return;
+        mSeenScroll = scroll;
+        mShowDots = true;
+        removeCallbacks(mShowSearchRunnable);
+        postDelayed(mShowSearchRunnable, 800);
+        invalidate();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (getId() != R.id.page_indicator) return;
+        setOnClickListener(v -> {
+            try {
+                getContext().startActivity(new android.content.Intent(
+                        "android.search.action.GLOBAL_SEARCH")
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception ignored) {
+                // No search app.
+            }
+        });
+    }
+
+    private boolean drawSearchPill(Canvas canvas) {
+        if (getId() != R.id.page_indicator || mShowDots) return false;
+        float h = Math.min(getHeight(), px(28));
+        float cx = getWidth() / 2f;
+        float cy = getHeight() / 2f;
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(0x55000000);
+        canvas.drawRoundRect(cx - px(46), cy - h / 2, cx + px(46), cy + h / 2,
+                h / 2, h / 2, paint);
+        paint.setColor(0xFFFFFFFF);
+        paint.setTextSize(px(13));
+        paint.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText("Search", cx, cy - (paint.ascent() + paint.descent()) / 2, paint);
+        return true;
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (drawSearchPill(canvas)) return;
+
         if (mNumPages < 2) {
             return;
         }
@@ -497,7 +501,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         float x = ((float) getWidth() / 2) - (mCircleGap * ((float) mNumPages - 1) / 2);
         float y = getHeight() / 2;
 
-        // Save the current alpha value, so we can reset to it again after drawing the dots
         int alpha = mPaginationPaint.getAlpha();
 
         if (mEntryAnimationRadiusFactors != null) {
@@ -534,8 +537,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
                     }
                 }
             } else {
-                // During entry animation, only draw the circles
-
                 if (mIsRtl) {
                     x = getWidth() - x;
                     circleGap = -circleGap;
@@ -567,24 +568,12 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
                     finalPosition = mNumPages - finalPosition - 1;
                 }
 
-                // Calculate the progress of the animation. The numerator is the distance from the
-                // start while the denominator is the total distance from start to end. Progress can
-                // be greater than 1 if performing a snap animation. In the case that the last and
-                // final positions are equivalent, we divide by 1 rather than 0 to avoid NaN, which
-                // screws up the math and has the effect of turning page indicator dots invisible.
                 float progress = Math.abs(currentPosition - lastPosition)
                         / Math.max(1, Math.abs(finalPosition - lastPosition));
                 float bounceAdjustment = Math.max(progress - 1, 0) * diameter;
                 int alphaAdjustment = (int) (Math.min(progress, 1) * (alpha - nonActiveAlpha));
 
-                // Here we draw the dots, one at a time from the left-most dot to the right-most dot
-                // 1.0 => 000000 000000111111 000000
-                // 1.3 => 000000 0000001111 11000000
-                // 1.6 => 000000 00000011 1111000000
-                // 2.0 => 000000 000000 111111000000
                 for (int i = 0; i < mNumPages; i++) {
-                    // Adjust alpha and width based on the progress of the animation. Smaller dots
-                    // will also be more transparent, and larger dots more opaque.
                     mPaginationPaint.setAlpha(i == lastPosition ? alpha - alphaAdjustment
                             : i == finalPosition ? nonActiveAlpha + alphaAdjustment
                                     : nonActiveAlpha);
@@ -592,16 +581,9 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
                             * (i == lastPosition ? 1 - progress
                             : i == finalPosition ? progress : 0));
 
-                    // Save x position before adjusting right edge for bounce animation. This keeps
-                    // the dots in the same centered locations, avoiding an accordion appearance.
                     x = sTempRect.right + mGapWidth;
 
                     if (bounceAdjustment > 0) {
-                        // While the animation is shifting the active pagination dots size from
-                        // the previously active one, to the newly active dot, there is no bounce
-                        // adjustment. The bounce happens in the "Overshoot" phase of the animation.
-                        // lastPosition is used to determine when the currentPosition is just
-                        // leaving the page, or if it is in the overshoot phase.
                         if (finalPosition == i) {
                             if (lastPosition < finalPosition) {
                                 sTempRect.left -= bounceAdjustment;
@@ -621,10 +603,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
                     if (Math.round(mCurrentPosition) == i) {
                         sLastActiveRect.set(sTempRect);
                         if (mCurrentPosition == 0) {
-                            // The outline is calculated before onDraw is called. If the user has
-                            // paginated, closed the folder, and opened the folder again, the
-                            // first drawn outline will use stale bounds.
-                            // Invalidation is cheap, and is only needed when scroll is 0.
                             invalidateOutline();
                         }
                     }
@@ -634,19 +612,16 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
                 }
 
             } else {
-                // Here we draw the dots
                 mPaginationPaint.setAlpha((int) (alpha * DOT_ALPHA_FRACTION));
                 for (int i = 0; i < mNumPages; i++) {
                     canvas.drawCircle(x, y, mDotRadius, mPaginationPaint);
                     x += circleGap;
                 }
 
-                // Here we draw the current page indicator
                 mPaginationPaint.setAlpha(alpha);
                 canvas.drawRoundRect(getActiveRect(), mDotRadius, mDotRadius, mPaginationPaint);
             }
         }
-        // Reset the alpha so it doesn't become progressively more transparent each onDraw call
         mPaginationPaint.setAlpha(alpha);
     }
 
@@ -674,10 +649,8 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         sTempRect.right = sTempRect.left + diameter;
 
         if (delta < SHIFT_PER_ANIMATION) {
-            // dot is capturing the right circle.
             sTempRect.right += delta * mCircleGap * 2;
         } else {
-            // Dot is leaving the left circle.
             sTempRect.right += mCircleGap;
 
             delta -= SHIFT_PER_ANIMATION;
@@ -726,9 +699,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         }
     }
 
-    /**
-     * Listener for keep running the animation until the final state is reached.
-     */
     private class AnimationCycleListener extends AnimatorListenerAdapter {
 
         private boolean mCancelled = false;
@@ -750,10 +720,6 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         }
     }
 
-    /**
-     * We need to override setInsets to prevent InsettableFrameLayout from applying different
-     * margins on the pagination.
-     */
     @Override
     public void setInsets(Rect insets) {
     }
