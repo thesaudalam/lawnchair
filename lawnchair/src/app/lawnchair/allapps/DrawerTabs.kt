@@ -1,7 +1,6 @@
 package app.lawnchair.allapps
 
 import android.annotation.SuppressLint
-import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -24,6 +23,7 @@ class DrawerTabs(
     private val appsView: ActivityAllAppsContainerView<*>,
 ) {
 
+    private val colors = M3Colors(launcher)
     private val tabs = LinearLayout(launcher)
     private val letters = LinearLayout(launcher).apply { orientation = LinearLayout.VERTICAL }
     private var shownLetters = emptyList<String>()
@@ -34,7 +34,7 @@ class DrawerTabs(
     private val categoriesTab = tab("Categories") { select(true) }
 
     init {
-        tabs.background = pill(0xFF3A373F.toInt())
+        tabs.background = pill(colors.container)
         tabs.setPadding(dp(3), dp(3), dp(3), dp(3))
         tabs.addView(allTab, dp(84), dp(34))
         tabs.addView(categoriesTab, dp(110), dp(34))
@@ -81,8 +81,8 @@ class DrawerTabs(
     }
 
     private fun style(tab: TextView, selected: Boolean) {
-        tab.setTextColor(if (selected) Color.BLACK else Color.WHITE)
-        tab.background = if (selected) pill(0xFFE6E1E9.toInt()) else null
+        tab.setTextColor(if (selected) colors.onPrimary else colors.onSurface)
+        tab.background = if (selected) pill(colors.primary) else null
     }
 
     private fun update() {
@@ -112,7 +112,7 @@ class DrawerTabs(
         if (!list.isAttachedToWindow || list.height == 0) return
         val bounds = Rect(0, 0, list.width, list.height)
         appsView.offsetDescendantRectToMyCoords(list, bounds)
-        tabs.translationY = (bounds.top + list.paddingTop - dp(50)).toFloat()
+        tabs.translationY = (bounds.top + list.paddingTop - dp(64)).toFloat()
         letters.translationY = (bounds.top + list.paddingTop + dp(16)).toFloat()
         appsView.findViewById<View>(R.id.fast_scroller)?.visibility = View.INVISIBLE
         val page = categories.view
@@ -136,7 +136,7 @@ class DrawerTabs(
                 textSize = 10f
                 gravity = Gravity.CENTER
                 includeFontPadding = false
-                setTextColor(Color.LTGRAY)
+                setTextColor(colors.onSurface)
             }
             letters.addView(letter, ViewGroup.LayoutParams.MATCH_PARENT, height)
         }

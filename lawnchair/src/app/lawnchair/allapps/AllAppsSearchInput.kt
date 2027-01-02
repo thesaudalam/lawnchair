@@ -85,7 +85,6 @@ import com.android.launcher3.allapps.SearchUiManager
 import com.android.launcher3.allapps.search.AllAppsSearchBarController
 import com.android.launcher3.search.SearchCallback
 import com.android.launcher3.util.Themes
-import com.android.launcher3.widget.picker.WidgetsFullSheet
 import com.android.systemui.shared.system.BlurUtils
 import java.util.Locale
 import kotlin.math.max
@@ -405,14 +404,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             sortPrefs.edit().putBoolean("reverse", !reversed).apply()
             launcher.appsView.appsStore.notifyUpdate()
         }
-        addMenuRow(menu, R.drawable.ic_apps, "Categories", isFirst = false, isLast = false) {
-            popup.dismiss()
-            drawerTabs?.showCategories()
-        }
-        addMenuRow(menu, R.drawable.ic_widget, "Widgets", isFirst = false, isLast = false) {
-            popup.dismiss()
-            WidgetsFullSheet.show(launcher, true)
-        }
         addMenuRow(menu, R.drawable.ic_setting, "App drawer", isFirst = false, isLast = false) {
             popup.dismiss()
             val intent = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
@@ -474,7 +465,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         isLast: Boolean,
         onClick: () -> Unit,
     ) {
-        val textColor = Themes.getAttrColor(context, android.R.attr.textColorPrimary)
+        val colors = M3Colors(context)
+        val textColor = colors.onSurface
         val big = dpToPx(24).toFloat()
         val small = dpToPx(4).toFloat()
         val top = if (isFirst) big else small
@@ -485,14 +477,14 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dpToPx(18), 0, dpToPx(18), 0)
             background = GradientDrawable().apply {
-                setColor(ColorTokens.SearchboxHighlight.resolveColor(context))
+                setColor(colors.container)
                 cornerRadii = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
             }
             setOnClickListener { onClick() }
         }
         val icon = ImageView(context).apply {
             setImageResource(iconRes)
-            setColorFilter(textColor)
+            setColorFilter(colors.primary)
         }
         val title = TextView(context).apply {
             text = label

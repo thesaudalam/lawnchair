@@ -2,7 +2,6 @@ package app.lawnchair.allapps
 
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -25,6 +24,7 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
         const val PAGE_TAG = "drawer_categories"
     }
 
+    private val colors = M3Colors(launcher)
     private val content = LinearLayout(launcher).apply { orientation = LinearLayout.VERTICAL }
 
     val view = ScrollView(launcher).apply {
@@ -42,7 +42,7 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
     private fun dp(value: Int) = (value * launcher.resources.displayMetrics.density).toInt()
 
     private fun card() = GradientDrawable().apply {
-        setColor(0x22FFFFFF)
+        setColor(colors.container)
         cornerRadius = dp(24).toFloat()
     }
 
@@ -95,7 +95,7 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
             textSize = 13f
             maxLines = 1
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(colors.onSurface)
             setPadding(0, dp(6), 0, dp(6))
             setOnClickListener { showCategory(name, apps) }
         }
@@ -129,7 +129,7 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
             text = "Recently installed"
             textSize = 13f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(colors.onSurface)
             setPadding(0, dp(6), 0, dp(6))
         }
         return LinearLayout(launcher).apply {
@@ -157,7 +157,7 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
                 textSize = 12f
                 maxLines = 1
                 gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
+                setTextColor(colors.onSurface)
             }
             val column = LinearLayout(launcher).apply {
                 orientation = LinearLayout.VERTICAL
@@ -177,14 +177,14 @@ class CategoryDrawer(private val launcher: LawnchairLauncher) {
         val backView = TextView(launcher).apply {
             text = back
             textSize = 15f
-            setTextColor(Color.LTGRAY)
+            setTextColor(colors.primary)
             setPadding(dp(16), dp(16), dp(16), dp(16))
             setOnClickListener { onBack() }
         }
         val titleView = TextView(launcher).apply {
             text = title
             textSize = 24f
-            setTextColor(Color.WHITE)
+            setTextColor(colors.onSurface)
             setPadding(dp(16), 0, dp(16), dp(8))
         }
         return LinearLayout(launcher).apply {
