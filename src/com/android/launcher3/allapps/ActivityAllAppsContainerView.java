@@ -534,11 +534,6 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (dragLayer.isEventOverView(mBottomSheetHandleArea, ev)) {
             return true;
         }
-        // LC: let the categories page scroll back up before the drawer closes.
-        View page = findViewWithTag("drawer_categories");
-        if (page != null && page.isShown() && dragLayer.isEventOverView(page, ev)) {
-            return !page.canScrollVertically(-1);
-        }
         AllAppsRecyclerView rv = getActiveRecyclerView();
         if (rv == null) {
             return true;
@@ -881,10 +876,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
         int padding = hasHeaderContent ? mHeader.getMaxTranslation() : 0;
         mAH.forEach(adapterHolder -> {
-            // LC: room for the "All | Categories" tabs.
-            int tabsSpace = adapterHolder.isMain()
-                    ? (int) (56 * getResources().getDisplayMetrics().density) : 0;
-            adapterHolder.mPadding.top = padding + tabsSpace;
+            adapterHolder.mPadding.top = padding;
             adapterHolder.applyPadding();
             if (adapterHolder.mRecyclerView != null) {
                 adapterHolder.mRecyclerView.scrollToTop();
