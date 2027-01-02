@@ -403,6 +403,10 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             sortPrefs.edit().putBoolean("reverse", !reversed).apply()
             launcher.appsView.appsStore.notifyUpdate()
         }
+        addMenuRow(menu, R.drawable.ic_apps, "Categories", isFirst = false, isLast = false) {
+            popup.dismiss()
+            CategoryDrawer(launcher).show()
+        }
         addMenuRow(menu, R.drawable.ic_widget, "Widgets", isFirst = false, isLast = false) {
             popup.dismiss()
             WidgetsFullSheet.show(launcher, true)
