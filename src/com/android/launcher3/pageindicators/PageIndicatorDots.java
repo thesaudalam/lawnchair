@@ -485,7 +485,11 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         super.onAttachedToWindow();
         if (getId() != R.id.page_indicator) return;
         setOnClickListener(v -> {
-            if (mEditMode) return;
+            if (mEditMode || !pillPref("show", true)) return;
+            if (pillPref("app_search", false)) {
+                openAppSearch();
+                return;
+            }
             try {
                 getContext().startActivity(new android.content.Intent(
                         "android.search.action.GLOBAL_SEARCH")
@@ -496,13 +500,38 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
         });
     }
 
+    private boolean pillPref(String key, boolean fallback) {
+        return getContext().getSharedPreferences("lc_search_pill", Context.MODE_PRIVATE)
+                .getBoolean(key, fallback);
+    }
+
+    private void openAppSearch() {
+        com.android.launcher3.Launcher launcher =
+                com.android.launcher3.Launcher.getLauncher(getContext());
+        launcher.getStateManager().goToState(com.android.launcher3.LauncherState.ALL_APPS);
+        postDelayed(() -> {
+            com.android.launcher3.ExtendedEditText editText =
+                    launcher.getAppsView().getSearchUiManager().getEditText();
+            if (editText != null) editText.showKeyboard();
+        }, 400);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        invalidate();
+    }
+
     private boolean drawSearchPill(Canvas canvas) {
-        if (getId() != R.id.page_indicator || mShowDots) return false;
+        if (getId() != R.id.page_indicator || mShowDots || !pillPref("show", true)) return false;
         float h = Math.min(getHeight(), px(28));
         float cx = getWidth() / 2f;
         float cy = getHeight() / 2f;
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         paint.setColor(0x55000000);
+        if (pillPref("accent", false) && android.os.Build.VERSION.SDK_INT >= 31) {
+            paint.setColor(getContext().getColor(android.R.color.system_accent1_600));
+        }
         canvas.drawRoundRect(cx - px(46), cy - h / 2, cx + px(46), cy + h / 2,
                 h / 2, h / 2, paint);
         paint.setColor(0xFFFFFFFF);
