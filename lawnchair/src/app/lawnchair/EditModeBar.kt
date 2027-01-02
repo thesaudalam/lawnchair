@@ -1,7 +1,9 @@
 package app.lawnchair
 
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -14,9 +16,15 @@ import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.navigation.GeneralIconPack
 import app.lawnchair.ui.preferences.navigation.HomeScreen
 import app.lawnchair.ui.preferences.navigation.HomeScreenGrid
+import com.android.launcher3.Insettable
 import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.statemanager.StateManager
+
+/** Full screen frame that handles the system bar insets itself. */
+private class Overlay(context: Context) : FrameLayout(context), Insettable {
+    override fun setInsets(insets: Rect) = Unit
+}
 
 /** "Done" button and round actions shown while the home screen is in edit mode. */
 class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateListener<LauncherState> {
@@ -74,11 +82,16 @@ class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateL
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM,
         )
-        barParams.bottomMargin = insets.bottom + dp(16)
+        // Keep clear of the page cards at the bottom.
+        val pageStrip = launcher.resources.getDimensionPixelSize(R.dimen.edit_mode_page_strip_height)
+        barParams.bottomMargin = insets.bottom + pageStrip + dp(16)
 
-        launcher.dragLayer.addView(done, doneParams)
-        launcher.dragLayer.addView(bar, barParams)
-        views = listOf(done, bar)
+        // The drag layer drops gravity, so position both inside our own full screen frame.
+        val overlay = Overlay(launcher)
+        overlay.addView(done, doneParams)
+        overlay.addView(bar, barParams)
+        launcher.dragLayer.addView(overlay)
+        views = listOf(overlay)
     }
 
     private fun addAction(bar: LinearLayout, iconRes: Int, label: String, onClick: () -> Unit) {
