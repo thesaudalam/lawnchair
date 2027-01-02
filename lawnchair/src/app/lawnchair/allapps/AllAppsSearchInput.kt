@@ -3,8 +3,10 @@ package app.lawnchair.allapps
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.provider.SearchRecentSuggestions
 import android.text.Selection
 import android.text.SpannableStringBuilder
@@ -12,16 +14,19 @@ import android.text.Spanned.SPAN_POINT_MARK
 import android.text.method.TextKeyListener
 import android.text.style.ForegroundColorSpan
 import android.util.AttributeSet
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.view.ViewTreeObserver.OnGlobalFocusChangeListener
+import android.view.WindowInsets
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.TextView
-import androidx.compose.animation.core.animateIntAsState
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -73,6 +78,7 @@ import com.android.launcher3.allapps.SearchUiManager
 import com.android.launcher3.allapps.search.AllAppsSearchBarController
 import com.android.launcher3.search.SearchCallback
 import com.android.launcher3.util.Themes
+import com.android.launcher3.views.OptionsPopupView
 import com.android.systemui.shared.system.BlurUtils
 import java.util.Locale
 import kotlin.math.max
@@ -91,9 +97,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private lateinit var hint: TextView
     private lateinit var input: FallbackSearchInputView
     private lateinit var qsbShell: ComposeView
-
-    private val qsbMarginTopAdjusting = resources.getDimensionPixelSize(R.dimen.qsb_margin_top_adjusting)
-    private val allAppsSearchVerticalOffset = resources.getDimensionPixelSize(R.dimen.all_apps_search_vertical_offset)
+    private lateinit var menuButton: TextView
+    private var menuPopup: PopupWindow? = null
 
     private val launcher = context.launcher
     private val searchBarController = AllAppsSearchBarController()
@@ -143,26 +148,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 
             setContent {
-                var isFocused by remember(input) { mutableStateOf(input.hasFocus()) }
-
-                // Yes, this is a bit hacky, but it's the only way to ensure that
-                // we can check if the input has focus in Compose without wrestling
-                // with multiple global variables or state changes
-                DisposableEffect(input) {
-                    val focusListener = OnGlobalFocusChangeListener { _, _ ->
-                        isFocused = input.hasFocus()
-                    }
-
-                    val observer = input.viewTreeObserver
-                    observer.addOnGlobalFocusChangeListener(focusListener)
-
-                    onDispose {
-                        if (observer.isAlive) {
-                            observer.removeOnGlobalFocusChangeListener(focusListener)
-                        }
-                    }
-                }
-
                 val searchProviderPref by prefs2.hotseatQsbProvider.asState()
                 val searchProvider = remember(searchProviderPref, context) {
                     getSearchProvider(context, searchProviderPref)
@@ -183,8 +168,9 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     themed = themedQsb,
                     shouldShowIcons = shouldShowIcons,
                     queryEmpty = queryEmpty,
-                    showMic = voiceIntent != null,
-                    showLens = lensIntent != null,
+                    // The end of the bar holds the 3-dot menu instead.
+                    showMic = false,
+                    showLens = false,
                 )
 
                 val backgroundColor = if (supportBlur) {
@@ -193,9 +179,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     ColorTokens.SearchboxHighlight.resolveColor(context)
                 }
 
-                val backgroundAlpha by animateIntAsState(
-                    if (isFocused || !queryEmpty) 0 else 100,
-                )
+                // The pill stays filled, also while typing.
+                val backgroundAlpha = 100
                 val glassBackground = remember(context) {
                     BlurTokens.SearchBarBackground.resolve(context) as? GlassDrawable
                 }
@@ -282,6 +267,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             }
         })
 
+        setupMenuButton()
+
         // Activate zero search on tap
         @SuppressLint("ClickableViewAccessibility")
         input.setOnTouchListener { _, event ->
@@ -332,6 +319,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 hint.text = ""
             }
 
+            updateMenuButton()
+
             if (::appsView.isInitialized) {
                 appsView.mSearchRecyclerView.invalidate()
             }
@@ -357,6 +346,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     animatePadding(initialPaddingLeft, initialPaddingRight)
                 }
                 queryEmpty = isEmpty
+                updateMenuButton()
             },
         )
 
@@ -366,6 +356,102 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             isGone = true
             layoutParams.height = 0
         }
+    }
+
+    private fun dpToPx(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private fun setupMenuButton() {
+        menuButton = TextView(context).apply {
+            text = "\u22EE"
+            textSize = 24f
+            gravity = Gravity.CENTER
+            contentDescription = "Menu"
+            setTextColor(Themes.getAttrColor(context, android.R.attr.textColorSecondary))
+            setOnClickListener { showMenu() }
+        }
+        val params = LayoutParams(dpToPx(48), dpToPx(48), Gravity.END or Gravity.CENTER_VERTICAL)
+        params.marginEnd = dpToPx(8)
+        addView(menuButton, params)
+    }
+
+    private fun updateMenuButton() {
+        val isTyping = input.hasFocus() || !input.text.isNullOrEmpty()
+        menuButton.isVisible = !isTyping
+        if (isTyping) menuPopup?.dismiss()
+    }
+
+    private fun showMenu() {
+        val menu = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val popup = PopupWindow(
+            menu,
+            dpToPx(230),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            true,
+        )
+        addMenuRow(menu, R.drawable.ic_widget, "Widgets", isFirst = true, isLast = false) {
+            popup.dismiss()
+            OptionsPopupView.openWidgets(launcher)
+        }
+        addMenuRow(menu, R.drawable.ic_setting, "App drawer", isFirst = false, isLast = true) {
+            popup.dismiss()
+            val intent = Intent(Intent.ACTION_APPLICATION_PREFERENCES)
+                .setPackage(context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(intent) }
+        }
+
+        menu.measure(
+            MeasureSpec.makeMeasureSpec(dpToPx(230), MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        popup.showAsDropDown(
+            menuButton,
+            menuButton.width - dpToPx(230),
+            -(menuButton.height + menu.measuredHeight + dpToPx(16)),
+        )
+        menuPopup = popup
+    }
+
+    private fun addMenuRow(
+        menu: LinearLayout,
+        iconRes: Int,
+        label: String,
+        isFirst: Boolean,
+        isLast: Boolean,
+        onClick: () -> Unit,
+    ) {
+        val textColor = Themes.getAttrColor(context, android.R.attr.textColorPrimary)
+        val big = dpToPx(24).toFloat()
+        val small = dpToPx(4).toFloat()
+        val top = if (isFirst) big else small
+        val bottom = if (isLast) big else small
+
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dpToPx(18), 0, dpToPx(18), 0)
+            background = GradientDrawable().apply {
+                setColor(ColorTokens.SearchboxHighlight.resolveColor(context))
+                cornerRadii = floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom)
+            }
+            setOnClickListener { onClick() }
+        }
+        val icon = ImageView(context).apply {
+            setImageResource(iconRes)
+            setColorFilter(textColor)
+        }
+        val title = TextView(context).apply {
+            text = label
+            textSize = 16f
+            setTextColor(textColor)
+            setPadding(dpToPx(18), 0, 0, 0)
+        }
+        row.addView(icon, LinearLayout.LayoutParams(dpToPx(22), dpToPx(22)))
+        row.addView(title)
+
+        val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(56))
+        params.topMargin = if (isFirst) 0 else dpToPx(2)
+        menu.addView(row, params)
     }
 
     private fun setupPadding() {
@@ -463,6 +549,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        menuPopup?.dismiss()
         launcher.deviceProfile.inv.removeOnChangeListener(this)
         launcher.removeOnDeviceProfileChangeListener(this)
         if (::appsView.isInitialized) {
@@ -552,19 +639,22 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun setInsets(insets: Rect) {
+        // The search bar sits at the bottom, so only the navigation bar needs clearing.
         (layoutParams as MarginLayoutParams).apply {
-            topMargin = when {
-                hideSearchBar -> 0
-
-                // Sheet mode already pads the container with status-bar insets; only clear the
-                // drag handle. Re-applying insets.top here created the large empty band under it.
-                launcher.deviceProfile.shouldShowAllAppsOnSheet() ->
-                    resources.getDimensionPixelSize(R.dimen.bottom_sheet_handle_area_height)
-
-                else -> max(-allAppsSearchVerticalOffset, insets.top - qsbMarginTopAdjusting)
-            }
+            topMargin = 0
+            bottomMargin = insets.bottom
         }
         requestLayout()
+    }
+
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        // Move the search bar above the keyboard.
+        if (Utilities.ATLEAST_R) {
+            val types = WindowInsets.Type.systemBars() or WindowInsets.Type.ime()
+            (layoutParams as MarginLayoutParams).bottomMargin = insets.getInsets(types).bottom
+            requestLayout()
+        }
+        return super.onApplyWindowInsets(insets)
     }
 
     override fun getEditText() = input
