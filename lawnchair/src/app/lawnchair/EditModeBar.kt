@@ -72,8 +72,11 @@ class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateL
         addAction(bar, R.drawable.ic_apps, "Layout") {
             launcher.startActivity(PreferenceActivity.createIntent(launcher, HomeScreenGrid))
         }
-        addAction(bar, R.drawable.ic_setting, "Settings") {
+                addAction(bar, android.R.drawable.ic_menu_manage, "Home") {
             launcher.startActivity(PreferenceActivity.createIntent(launcher, HomeScreen))
+        }
+        addAction(bar, R.drawable.ic_setting, "Settings") {
+            launcher.startActivity(Intent(launcher, PreferenceActivity::class.java)
         }
         val barParams = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
