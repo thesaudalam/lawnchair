@@ -335,6 +335,7 @@ fun LawnQsbUi(
     style: QsbStyle,
     actions: QsbActions,
     modifier: Modifier = Modifier,
+    label: String? = null,
 ) {
     val density = LocalDensity.current
 
@@ -390,6 +391,15 @@ fun LawnQsbUi(
                 ),
                 contentDescription = state.startIcon.contentDescription,
                 modifier = Modifier.size(24.dp),
+            )
+        }
+
+        if (label != null) {
+            androidx.compose.material3.Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
             )
         }
 
