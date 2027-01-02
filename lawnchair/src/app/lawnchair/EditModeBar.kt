@@ -80,9 +80,7 @@ class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateL
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM,
         )
-        // Keep clear of the page cards at the bottom.
-        val pageStrip = launcher.resources.getDimensionPixelSize(R.dimen.edit_mode_page_strip_height)
-        barParams.bottomMargin = insets.bottom + pageStrip + dp(16)
+        barParams.bottomMargin = insets.bottom + dp(24)
 
         // The drag layer drops gravity, so position both inside our own full screen frame.
         val overlay = Overlay(launcher)
