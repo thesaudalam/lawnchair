@@ -1439,7 +1439,49 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         applyAdapterSideAndBottomPaddings(mActivityContext.getDeviceProfile());
         return super.dispatchApplyWindowInsets(insets);
     }
+     // LC: fade the app list out at the top and bottom.
+    private final Paint mFadePaint = new Paint();
+    private final android.graphics.Matrix mFadeMatrix = new android.graphics.Matrix();
+    private final android.graphics.Shader mFadeShader = new android.graphics.LinearGradient(
+            0, 0, 0, 1, Color.TRANSPARENT, Color.BLACK,
+            android.graphics.Shader.TileMode.CLAMP);
 
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        if (child.getId() != R.id.apps_list_view) {
+            return super.drawChild(canvas, child, drawingTime);
+        }
+        float density = getResources().getDisplayMetrics().density;
+        float left = child.getX();
+        float top = child.getY();
+        float right = left + child.getWidth();
+        float bottom = top + child.getHeight();
+
+        int save = canvas.saveLayer(left, top, right, bottom, null);
+        boolean result = super.drawChild(canvas, child, drawingTime);
+
+        mFadePaint.setXfermode(new android.graphics.PorterDuffXfermode(
+                android.graphics.PorterDuff.Mode.DST_OUT));
+        float topEnd = top + 48 * density;
+        drawFade(canvas, left, right, topEnd, top, top, topEnd);
+
+        float edge = bottom - child.getPaddingBottom();
+        float start = edge - 32 * density;
+        float end = bottom - child.getPaddingBottom() / 2f;
+        drawFade(canvas, left, right, start, end, start, bottom);
+
+        canvas.restoreToCount(save);
+        return result;
+    }
+
+    private void drawFade(Canvas canvas, float left, float right, float from, float to,
+            float rectTop, float rectBottom) {
+        mFadeMatrix.setScale(1, to - from);
+        mFadeMatrix.postTranslate(0, from);
+        mFadeShader.setLocalMatrix(mFadeMatrix);
+        mFadePaint.setShader(mFadeShader);
+        canvas.drawRect(left, rectTop, right, rectBottom, mFadePaint);
+    }
     @Override
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
