@@ -22,7 +22,9 @@ import com.android.launcher3.R
 import com.android.launcher3.statemanager.StateManager
 
 /** Full screen frame that handles the system bar insets itself. */
-private class Overlay(context: Context) : FrameLayout(context), Insettable {
+private class Overlay(context: Context) :
+    FrameLayout(context),
+    Insettable {
     override fun setInsets(insets: Rect) = Unit
 }
 
