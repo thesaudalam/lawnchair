@@ -1319,8 +1319,7 @@ public class Launcher extends StatefulActivity<LauncherState>
                 @Override
                 public void onStateTransitionStart(LauncherState toState) {
                     if (toState == EDIT_MODE) {
-                        long duration = EDIT_MODE.getTransitionDuration(Launcher.this, true);
-                        mEditModePageStrip.showForEditMode(mWorkspace, duration);
+                        // LC: page cards stay hidden, edit mode shows its own round buttons.
                     } else if (mStateManager.getCurrentStableState() == EDIT_MODE) {
                         long duration = EDIT_MODE.getTransitionDuration(Launcher.this, false);
                         mEditModePageStrip.hideForEditMode(duration);
@@ -1329,9 +1328,6 @@ public class Launcher extends StatefulActivity<LauncherState>
 
                 @Override
                 public void onStateTransitionComplete(LauncherState finalState) {
-                    if (finalState == EDIT_MODE) {
-                        mEditModePageStrip.maybeShowEducationTip(Launcher.this);
-                    }
                 }
             });
         }
