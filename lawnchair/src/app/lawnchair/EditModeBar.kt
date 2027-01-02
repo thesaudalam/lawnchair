@@ -93,6 +93,8 @@ class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateL
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
         views = listOf(overlay)
+        overlay.alpha = 0f
+        overlay.animate().alpha(1f).setDuration(300).start()
     }
 
     private fun addAction(bar: LinearLayout, iconRes: Int, label: String, onClick: () -> Unit) {
@@ -122,7 +124,11 @@ class EditModeBar(private val launcher: LawnchairLauncher) : StateManager.StateL
 
     private fun hide() {
         if (views.isEmpty()) return
-        views.forEach { launcher.dragLayer.removeView(it) }
+        views.forEach { view ->
+            view.animate().alpha(0f).setDuration(200)
+                .withEndAction { launcher.dragLayer.removeView(view) }
+                .start()
+        }
         views = emptyList()
         launcher.hotseat.visibility = View.VISIBLE
     }
